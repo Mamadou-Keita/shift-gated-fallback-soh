@@ -57,7 +57,7 @@ def pca_inputs(D, tr, te, n_pca):
     q = D["shape"] * D["dqn"][:, None]
     A, B = [], []
     for M in (q, D["ic"]):
-        p = PCA(n_components=n_pca).fit(M[tr])
+        p = PCA(n_components=n_pca, random_state=0).fit(M[tr])
         A.append(p.transform(M[tr])); B.append(p.transform(M[te]))
     A, B = np.hstack(A), np.hstack(B)
     mu, sd = A.mean(0), A.std(0) + 1e-12

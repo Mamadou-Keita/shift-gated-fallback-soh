@@ -37,7 +37,7 @@ def pca_blocks(D, tr, te, n_pca, keys=("shape", "ic")):
     from sklearn.decomposition import PCA
     Ztr, Zte, Rtr, Rte = [], [], [], []
     for k in keys:
-        p = PCA(n_components=n_pca).fit(D[k][tr])
+        p = PCA(n_components=n_pca, random_state=0).fit(D[k][tr])
         for idx, Z, R in ((tr, Ztr, Rtr), (te, Zte, Rte)):
             s = p.transform(D[k][idx])
             Z.append(s)

@@ -70,7 +70,7 @@ def features(fs, D, tr, te, n_pca):
         A.append(D["dqn"][tr, None]); B.append(D["dqn"][te, None])
     for key in ("shape", "ic"):
         if key in parts:
-            p = PCA(n_components=n_pca).fit(D[key][tr])
+            p = PCA(n_components=n_pca, random_state=0).fit(D[key][tr])
             A.append(p.transform(D[key][tr])); B.append(p.transform(D[key][te]))
     Xtr, Xte = np.hstack(A), np.hstack(B)
     mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-12

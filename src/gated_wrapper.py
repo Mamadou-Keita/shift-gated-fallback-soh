@@ -96,9 +96,13 @@ def main():
                     help="Repli : ridge sur [ΔQ/Q_nom, T] (nominal, publié) ou sur [ΔQ / médiane des --ref-k "
                          "premières fenêtres de la même cellule, T] (selfref, suppose la cellule vue neuve)")
     ap.add_argument("--ref-k", type=int, default=3)
-    ap.add_argument("--ref-mode", choices=["fixed", "causal"], default="fixed",
-                    help="fixed : médiane des ref_k premières fenêtres pour toute la cellule (publié) ; "
-                         "causal : à la r-ième fenêtre, médiane des min(r, ref_k) premières, rien du futur")
+    ap.add_argument("--ref-mode", choices=["fixed", "causal"], default="causal",
+                    help="causal (défaut, publié) : à la r-ième fenêtre, médiane des min(r, ref_k) premières, "
+                         "rien du futur ; fixed : médiane des ref_k premières fenêtres pour toute la cellule "
+                         "(NON causal, analyse de sensibilité seulement)")
+    ap.add_argument("--align-tol", type=float, default=1e-6,
+                    help="Contrôle d'alignement : écart maximal toléré (points de SOH) entre le repli nominal "
+                         "recalculé et celui du cache de lit_baselines.py")
     ap.add_argument("--score", choices=["full", "maha", "recon", "maha_shape"], default="full",
                     help="Composantes du score de décalage (ablation) ; full = score publié")
     ap.add_argument("--dump-cycles", nargs="*", default=None, metavar="EXPERT",
@@ -107,6 +111,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     D = load(args)
+    D["dqn_nominal"] = D["dqn"].copy()  # pour le contrôle d'alignement, quel que soit le repli
     if args.fallback == "selfref":
         # amplitude référencée à la cellule elle-même : médiane de ses ref_k premières fenêtres (ordre des cycles)
         cyc0 = D["cycle"] if "cycle" in D else np.arange(len(D["soh"]))
@@ -125,7 +130,7 @@ def main():
     y, g = D["soh"], D["groups"]
     cyc = D["cycle"] if "cycle" in D else np.arange(len(y))
 
-    rows, gates, cells, dumps = [], [], [], []
+    rows, gates, cells, dumps, aligns = [], [], [], [], []
     for proto in args.protocols:
         for i, (name, tr, te) in enumerate(splits(D, proto)):
             P = {}
@@ -139,6 +144,20 @@ def main():
             bad = [k for k, v in P.items() if len(v) != len(te)]
             if bad:
                 raise SystemExit(f"Plis incohérents avec le cache ({proto}, {name}, {bad}) : mêmes options que lit_baselines ?")
+            # Contrôle d'alignement : le repli nominal dépend de l'amplitude et de la température de chaque
+            # fenêtre de test ; le recalculer ici et retrouver celui du cache prouve que les lignes des
+            # prédictions en cache correspondent aux mêmes fenêtres (cellule, cycle), dans le même ordre.
+            T_ = D["T"]
+            tmu_, tsd_ = (T_[tr].mean(), 1.0) if len(set(T_[tr])) < 2 else (T_[tr].mean(), T_[tr].std() + 1e-9)
+            from cond_models import design as _design
+            Dn = dict(D, dqn=D["dqn_nominal"])
+            m0, _, _, X0 = ridge_T("dQ", Dn, tr, te, args, np.logspace(-3, 4, 15), tmu_, tsd_)
+            gap = float(np.max(np.abs(m0.predict(_design(X0, T_[te], "M1", tmu_, tsd_)) - P["base_dQ+T"])))
+            if not gap <= args.align_tol:
+                raise SystemExit(f"Alignement NON vérifié ({proto}, {name}) : repli recalculé ≠ cache "
+                                 f"(écart max {gap:.3g} points). Les prédictions en cache ne correspondent pas "
+                                 f"à ces fenêtres de test.")
+            aligns.append(dict(protocol=proto, split=name, n_test=len(te), max_gap=gap))
             if args.fallback == "selfref":
                 T_ = D["T"]
                 tmu, tsd = (T_[tr].mean(), 1.0) if len(set(T_[tr])) < 2 else (T_[tr].mean(), T_[tr].std() + 1e-9)
@@ -185,6 +204,11 @@ def main():
     R = pd.DataFrame(rows).drop_duplicates(["protocol", "split", "method"])
     R.to_csv(os.path.join(args.out, "results.csv"), index=False)
     pd.DataFrame(gates).to_csv(os.path.join(args.out, "gate.csv"), index=False)
+    A = pd.DataFrame(aligns)
+    A.to_csv(os.path.join(args.out, "alignment.csv"), index=False)
+    if len(A):
+        print(f"Alignement vérifié sur {len(A)} découpages : écart max {A.max_gap.max():.2g} points "
+              f"(tolérance {args.align_tol:g})")
     S = R.groupby(["method", "protocol"]).MAE_cell.agg(["mean", "max"]).reset_index()
     S["txt"] = S.apply(lambda x: f"{x['mean']:.2f} [{x['max']:.2f}]", axis=1)
     Pt = S.pivot(index="method", columns="protocol", values="txt")

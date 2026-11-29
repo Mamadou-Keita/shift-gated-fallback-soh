@@ -1,5 +1,6 @@
 #!/bin/bash
-# Self-referenced fallback inside the full envelope, 4 settings + Tongji blend, 3 seeds. No training.
+# Self-referenced fallback (causal reference, min(r,3) first windows) inside the full envelope,
+# 4 settings + Tongji blend, 3 seeds. No training. Same runs as selfref_k/causal3 (paper, Section 6.9).
 #   sbatch --export=ALL run_selfref.slurm
 #SBATCH --job-name=selfref
 #SBATCH --account=<your_account>@v100
@@ -21,11 +22,11 @@ IR="--npz $R/ISU/samples.npz --temp-regex _T(\d+)_ --chem-regex ^ISU_(c\d)_ --pr
 root () { if [ "$2" = 0 ]; then echo "$1"; else echo "$R/seeds/${3}_s$2"; fi; }
 for s in 0 1 2; do
   echo "=== seed $s"
-  python gated_wrapper.py $T  --fallback selfref --lit-root $(root $R $s Tongji)               --out $R/selfref/Tongji_s$s       > /dev/null
-  python gated_wrapper.py $B  --fallback selfref --lit-root $(root $R/Tongji_blend $s Tongji_blend) --out $R/selfref/Tongji_blend_s$s > /dev/null
-  python gated_wrapper.py $M  --fallback selfref --lit-root $(root $R/MICH $s MICH)            --out $R/selfref/MICH_s$s         > /dev/null
-  python gated_wrapper.py $I5 --fallback selfref --lit-root $(root $R/ISU_c5 $s ISU_c5)        --out $R/selfref/ISU_c5_s$s       > /dev/null
-  python gated_wrapper.py $IR --fallback selfref --lit-root $(root $R/ISU_rate $s ISU_rate)    --out $R/selfref/ISU_rate_s$s     > /dev/null
+  python gated_wrapper.py $T  --fallback selfref --ref-mode causal --ref-k 3 --lit-root $(root $R $s Tongji)               --out $R/selfref/Tongji_s$s       > /dev/null
+  python gated_wrapper.py $B  --fallback selfref --ref-mode causal --ref-k 3 --lit-root $(root $R/Tongji_blend $s Tongji_blend) --out $R/selfref/Tongji_blend_s$s > /dev/null
+  python gated_wrapper.py $M  --fallback selfref --ref-mode causal --ref-k 3 --lit-root $(root $R/MICH $s MICH)            --out $R/selfref/MICH_s$s         > /dev/null
+  python gated_wrapper.py $I5 --fallback selfref --ref-mode causal --ref-k 3 --lit-root $(root $R/ISU_c5 $s ISU_c5)        --out $R/selfref/ISU_c5_s$s       > /dev/null
+  python gated_wrapper.py $IR --fallback selfref --ref-mode causal --ref-k 3 --lit-root $(root $R/ISU_rate $s ISU_rate)    --out $R/selfref/ISU_rate_s$s     > /dev/null
 done
 sr () { echo "$R/selfref/${1}_s0/cells.csv,$R/selfref/${1}_s1/cells.csv,$R/selfref/${1}_s2/cells.csv"; }
 nm () { echo "$R/dr/${1}_s0/cells.csv,$R/dr/${1}_s1/cells.csv,$R/dr/${1}_s2/cells.csv"; }

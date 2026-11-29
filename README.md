@@ -95,6 +95,8 @@ The voltage windows were chosen by `inspect_all.py` (inventory of CC steps) and
 | ISU-ILCC current split | `isu_rate_split.py` |
 | Supplementary S2 to S5 | `calib_compare.py`, `startup_analysis.py`, `soh_first_windows.py`, `model_tables_s5.py` |
 | Figures and graphical abstract | `make_figures.py`, `score_vs_advantage.py`, `graphical_abstract.py` |
+| Frozen-method validation on Stanford_2 (protocol committed before the runs: `docs/VALIDATION_PROTOCOL.md`) | `make_validation_npz.py`, `validation_report.py` (jobs `run_validation_prep.slurm`, `run_validation_seed.slurm`) |
+| Verification: alignment of cached predictions, re-run vs original, in-domain equivalence (TOST), additive vs interaction choice on training cells only | `compare_results.py`, `equivalence_test.py`, `internal_model_choice.py` (job `run_verify.slurm`) |
 
 Example (Tongji, unseen-chemistry protocol, envelope around all experts):
 
@@ -104,6 +106,17 @@ python gated_wrapper.py --npz $R/benchT_Tongji/samples.npz --include-regex '^Ton
 ```
 
 Each script documents its inputs and outputs in its header (`python <script>.py --help`).
+
+Notes on reproducibility:
+
+- `gated_wrapper.py` recomputes the nominal fallback on every split and stops if it differs from the cached
+  one (`--align-tol`, default 1e-6 SOH points): this proves that cached expert predictions are aligned with
+  the test windows. The check is written to `alignment.csv`.
+- The self-referenced fallback is causal by default (`--ref-mode causal`: at window r, the reference is the
+  median of the cell's first min(r, 3) windows). `--ref-mode fixed` uses future windows and is kept only as a
+  sensitivity analysis.
+- All PCA fits use `random_state=0`. Before this was fixed, scikit-learn's randomized solver could be used on
+  small training folds, which changed MAEs in the third or fourth decimal between identical runs.
 The SLURM scripts expect `$WORK`-based paths and an account name: edit
 `--account=<your_account>` and the paths before submitting.
 
