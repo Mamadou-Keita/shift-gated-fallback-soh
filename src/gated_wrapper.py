@@ -84,6 +84,8 @@ def main():
     ap.add_argument("--include-regex", default=None)
     ap.add_argument("--temp-regex", required=True)
     ap.add_argument("--chem-regex", default=None)
+    ap.add_argument("--train-chem", default=None,
+                    help="--mode chem : ne garder que les découpages entraînés sur ce type (jeu de test seul)")
     ap.add_argument("--protocols", nargs="+", default=PROTOS, choices=PROTOS)
     ap.add_argument("--n-pca", type=int, default=8)
     ap.add_argument("--gate-q", type=float, default=0.99)

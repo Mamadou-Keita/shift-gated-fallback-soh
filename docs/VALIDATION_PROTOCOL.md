@@ -8,6 +8,9 @@ is changed afterwards. Every result is reported, whatever its outcome.
 
 Stanford_2 (BatteryLife processed release; Joule 2024): 181 pouch cells, LiNi0.5Mn0.3Co0.2O2 / graphite,
 Q_nom = 0.24 Ah, all cycled at 30 °C with the same 1C charge. Never used in the design of the method.
+(Disclosure added after the runs, without changing anything else in this file: Stanford_2 was used on
+29–31 October 2026, before the design of the method started, in earlier identifiability experiments of the
+authors that contain no score, gate, fallback or envelope.)
 Stanford (41 cells) is not used: 38 of its cell names also appear in Stanford_2, and the remaining ones are
 reference cells. MICH (40 NMC111 pouch cells, 2.36 Ah, 1C charge, 25/45 °C) is used as the second cell type.
 

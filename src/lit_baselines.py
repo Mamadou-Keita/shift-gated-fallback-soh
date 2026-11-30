@@ -318,6 +318,8 @@ def main():
     ap.add_argument("--include-regex", default=None)
     ap.add_argument("--temp-regex", required=True)
     ap.add_argument("--chem-regex", default=None)
+    ap.add_argument("--train-chem", default=None,
+                    help="--mode chem : ne garder que les découpages entraînés sur ce type (jeu de test seul)")
     ap.add_argument("--mode", choices=["cell", "temp", "chem", "chemtemp", "chemcv"], default="cell")
     ap.add_argument("--models", nargs="+", default=ALL_MODELS, choices=ALL_MODELS + EXT_MODELS)
     ap.add_argument("--ext-repo", default=None, help="Clone de github.com/Ruifeng-Tan/BatteryMFormer (pour CPMLP, CPTransformer, PatchTST, …)")

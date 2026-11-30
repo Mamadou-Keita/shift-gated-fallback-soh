@@ -59,6 +59,9 @@ def load(args):
     # unité physique : pour ISU-ILCC, partie après « __ » dans le nom du groupe (une même cellule mesurée
     # à deux courants) ; sinon le groupe lui-même (Tongji, MICH : comportement inchangé)
     D["unit"] = np.array([c.split("__", 1)[1] if c.startswith("ISU_") and "__" in c else c for c in D["groups"]])
+    # --train-chem (validation W1/W2): in --mode chem, keep only the splits trained on this cell type,
+    # so that a test-only dataset is never used for training. Unset: all splits, unchanged behaviour.
+    D["train_chem"] = getattr(args, "train_chem", None)
     return D
 
 
@@ -150,7 +153,7 @@ def splits(D, mode):
     elif mode == "chem":
         for a in chems:
             for b in chems:
-                if a == b:
+                if a == b or (D.get("train_chem") and a != D["train_chem"]):
                     continue
                 for t in temps:
                     te = np.flatnonzero((C == b) & (T == t))
